@@ -110,7 +110,9 @@ export async function createDeployment(input: {
     method: 'POST',
     body: JSON.stringify({
       name,
-      target: input.target,
+      // Vercel only accepts 'production', 'staging', or custom environments.
+      // Omitting target creates a standard preview deployment.
+      ...(input.target === 'production' ? { target: 'production' } : {}),
       files: [{ file: 'index.html', data: html }],
       projectSettings: { framework: null },
       meta: {
