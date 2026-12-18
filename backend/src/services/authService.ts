@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { randomUUID } from 'crypto';
 import { query, queryOne } from '../config/db';
-import { env } from '../config/env';
+import { env, ownerEmails } from '../config/env';
 import { AppError } from '../utils/errors';
 import { LoginInput, RegisterInput } from '../validators/auth';
 
@@ -26,6 +26,9 @@ function signToken(userId: string, email: string) {
 
 export async function registerUser(input: RegisterInput) {
   const email = input.email.toLowerCase();
+  if (!ownerEmails().includes(email)) {
+    throw new AppError(403, 'This private workspace only allows the configured owner account', 'OWNER_ONLY');
+  }
   const existing = await queryOne<UserRow>('SELECT * FROM "User" WHERE email = $1', [email]);
   if (existing) {
     throw new AppError(409, 'An account with this email already exists', 'EMAIL_IN_USE');

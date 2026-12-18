@@ -7,6 +7,7 @@ import { env } from './config/env';
 import { authRouter } from './routes/auth';
 import { projectsRouter } from './routes/projects';
 import { aiRouter } from './routes/ai';
+import { deploymentsRouter } from './routes/deployments';
 import { errorHandler, notFound } from './middleware/errorHandler';
 
 export function createApp() {
@@ -49,6 +50,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/projects', projectsRouter);
   app.use('/api/ai', aiRouter);
+  app.use('/api/deployments', deploymentsRouter);
 
   app.use(notFound);
   app.use(errorHandler);

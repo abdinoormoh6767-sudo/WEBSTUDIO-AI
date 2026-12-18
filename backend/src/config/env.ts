@@ -14,6 +14,10 @@ const envSchema = z.object({
   OPENAI_API_KEY: z.string().optional().default(''),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
   OPENAI_BASE_URL: z.string().default('https://api.openai.com/v1'),
+  OWNER_EMAIL: z.string().default('mohamedabdinoor.web@gmail.com,abdinoormoh6767@gmail.com'),
+  VERCEL_TOKEN: z.string().optional().default(''),
+  VERCEL_PROJECT_NAME: z.string().default('webstudio-ai-sites'),
+  STUDIO_URL: z.string().default('https://webstudio-ai-nine.vercel.app'),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -25,3 +29,9 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+export function ownerEmails(): string[] {
+  return env.OWNER_EMAIL.split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}

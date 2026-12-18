@@ -33,6 +33,16 @@ export type Generation = {
   createdAt: string;
 };
 
+export type Deployment = {
+  id: string;
+  deploymentId: string;
+  url: string;
+  target: 'preview' | 'production';
+  status: string;
+  createdAt: string;
+  project: { id: string; name: string };
+};
+
 function getToken(): string | null {
   if (typeof window === 'undefined') return null;
   return localStorage.getItem('ws_token');
@@ -90,4 +100,10 @@ export const api = {
   getProviders: () => request<{ providers: { name: string; configured: boolean; active: boolean }[] }>('/api/ai/providers'),
   generate: (body: { projectId: string; prompt: string }) =>
     request<{ generation: { id: string; provider: string; createdAt: string; output: GenerationOutput } }>('/api/ai/generate', { method: 'POST', body: JSON.stringify(body) }),
+
+  listDeployments: () => request<{ deployments: Deployment[] }>('/api/deployments'),
+  createPreview: (body: { projectId: string; generationId?: string }) =>
+    request<{ deployment: Deployment }>('/api/deployments/preview', { method: 'POST', body: JSON.stringify(body) }),
+  publish: (body: { projectId: string; generationId?: string }) =>
+    request<{ deployment: Deployment }>('/api/deployments/publish', { method: 'POST', body: JSON.stringify(body) }),
 };

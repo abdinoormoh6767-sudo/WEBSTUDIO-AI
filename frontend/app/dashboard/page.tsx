@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { api, setToken, type User, type Project, type GenerationOutput } from '@/lib/api';
+import { api, setToken, type User, type Project, type GenerationOutput, type Deployment } from '@/lib/api';
 
 const emptyForm = { name: '', description: '', industry: '', style: '' };
 
@@ -22,6 +22,8 @@ export default function DashboardPage() {
   const [generating, setGenerating] = useState(false);
   const [output, setOutput] = useState<GenerationOutput | null>(null);
   const [providerInfo, setProviderInfo] = useState<{ name: string; configured: boolean; active: boolean }[]>([]);
+  const [deployments, setDeployments] = useState<Deployment[]>([]);
+  const [deploying, setDeploying] = useState<'preview' | 'publish' | null>(null);
 
   const selected = useMemo(() => projects.find((p) => p.id === selectedId) || null, [projects, selectedId]);
 
@@ -33,6 +35,7 @@ export default function DashboardPage() {
       setProjects(projRes.projects);
       if (!selectedId && projRes.projects.length > 0) setSelectedId(projRes.projects[0].id);
       api.getProviders().then((r) => setProviderInfo(r.providers)).catch(() => {});
+      api.listDeployments().then((r) => setDeployments(r.deployments)).catch(() => {});
     } catch (err: any) {
       if (err.status === 401) {
         setToken(null);
@@ -97,6 +100,27 @@ export default function DashboardPage() {
       setError(err.message || 'Generation failed');
     } finally {
       setGenerating(false);
+    }
+  }
+
+  async function handleDeploy(kind: 'preview' | 'publish') {
+    if (!selected) return;
+    setError(null);
+    setNotice(null);
+    setDeploying(kind);
+    try {
+      const res = kind === 'preview'
+        ? await api.createPreview({ projectId: selected.id })
+        : await api.publish({ projectId: selected.id });
+      setDeployments((prev) => [res.deployment, ...prev]);
+      if (kind === 'publish') {
+        setProjects((prev) => prev.map((p) => p.id === selected.id ? { ...p, status: 'PUBLISHED' } : p));
+      }
+      setNotice(kind === 'preview' ? 'Preview deployment created.' : 'Project published to Vercel.');
+    } catch (err: any) {
+      setError(err.message || 'Deployment failed');
+    } finally {
+      setDeploying(null);
     }
   }
 
@@ -305,6 +329,51 @@ export default function DashboardPage() {
                       {output.suggestedPages?.map((p, i) => <li key={i} className="flex items-center gap-2"><span className="h-1 w-1 rounded-full bg-brand-400" />{p}</li>)}
                     </ul>
                   </div>
+                </div>
+              </div>
+            )}
+
+            {selected && output && (
+              <div className="card p-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h3 className="text-lg font-semibold text-white">Deploy to Vercel</h3>
+                    <p className="mt-1 text-sm text-slate-400">
+                      Create a preview link or publish this approved draft through your connected Vercel account.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button onClick={() => handleDeploy('preview')} disabled={deploying !== null} className="btn-secondary">
+                      {deploying === 'preview' ? 'Creating preview...' : 'Create preview'}
+                    </button>
+                    <button onClick={() => handleDeploy('publish')} disabled={deploying !== null} className="btn-primary">
+                      {deploying === 'publish' ? 'Publishing...' : 'Publish to Vercel'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-5 space-y-2">
+                  {deployments.length === 0 && (
+                    <div className="rounded-lg border border-dashed border-slate-700 px-4 py-6 text-center text-sm text-slate-400">
+                      No deployments yet. Generate content, then create a preview.
+                    </div>
+                  )}
+                  {deployments.filter((d) => d.project.id === selected.id).map((d) => (
+                    <div key={d.id} className="flex flex-col gap-2 rounded-xl border border-slate-800 bg-slate-950/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${d.target === 'production' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-sky-500/15 text-sky-300'}`}>
+                            {d.target}
+                          </span>
+                          <span className="text-xs text-slate-500">{new Date(d.createdAt).toLocaleString()}</span>
+                        </div>
+                        <a href={d.url} target="_blank" rel="noopener noreferrer" className="mt-1 block break-all text-sm text-brand-300 hover:underline">
+                          {d.url}
+                        </a>
+                      </div>
+                      <a href={d.url} target="_blank" rel="noopener noreferrer" className="btn-secondary px-3 py-1.5 text-xs">Open</a>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

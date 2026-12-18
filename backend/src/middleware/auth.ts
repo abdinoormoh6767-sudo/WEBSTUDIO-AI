@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { env } from '../config/env';
+import { env, ownerEmails } from '../config/env';
 import { AppError } from '../utils/errors';
 
 export interface AuthPayload {
@@ -29,4 +29,13 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction) {
   } catch {
     return next(new AppError(401, 'Invalid or expired token', 'UNAUTHORIZED'));
   }
+}
+
+/** Owner-only gate: even valid accounts are rejected unless they are the configured owner. */
+export function requireOwner(req: Request, _res: Response, next: NextFunction) {
+  if (!req.user) return next(new AppError(401, 'Authentication required', 'UNAUTHORIZED'));
+  if (!ownerEmails().includes(req.user.email.toLowerCase())) {
+    return next(new AppError(403, 'This workspace is owner-only', 'FORBIDDEN'));
+  }
+  return next();
 }
